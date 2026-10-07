@@ -1,6 +1,6 @@
 # Schéma de données spatiales SIAMOIS v0.1
 
-Auteur : Quentin Verriez
+**Auteur : Quentin Verriez**
 
 ## Sommaire
 
