@@ -51,7 +51,27 @@ Abréviations de géométrie utilisées dans le schéma : **plg** = polygone, **
 
 ### Diagramme (Mermaid)
 
-Le bloc ci-dessous s'affiche comme un diagramme sur GitHub/GitLab et dans la plupart des éditeurs markdown.
+#### Modèle relationnel simplifié
+
+```mermaid
+erDiagram
+	direction lr
+    OPERATION }|--o{ UT_OUVERTURE : "comprend"
+    OPERATION }|--o{ UT_AXE : "comprend"
+    OPERATION }|--o{ UT_POINT : "comprend"
+    OPERATION }|--o{ UE_POLY : "comprend"
+    OPERATION }|--o{ UE_POINT : "comprend"
+    OPERATION }|--o{ UE_POLY_RESTIT : "comprend"
+    OPERATION ||--|| METADONNEES : "documente"
+    RASTER }o--o{ UE_POLY : "illustre"
+    RASTER }o--o{ UE_POINT : "illustre"
+    UE_POLY }|--o{ UE_POLY_DETAIL : "détaille"
+    UE_POLY_RESTIT }|--o{ UE_POLY_DETAIL : "détaille"
+    UE_POLY }|--o{ UE_LIGNE_DETAIL : "détaille"
+    UE_POLY_RESTIT }|--o{ UE_LIGNE_DETAIL : "détaille"
+```
+
+#### Modèle relationnel complet
 
 ```mermaid
 erDiagram
