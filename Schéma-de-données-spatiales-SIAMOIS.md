@@ -1,15 +1,14 @@
-# Schéma de données spatiales SIAMOIS v0.6
+# Schéma de données spatiales SIAMOIS
 
-**Auteur : Quentin Verriez**
+**Auteur : Quentin Verriez (UMR 6249 Chrono-environnement, Tempus)**
 
 ## Sommaire
-
 
 1. [Objectif et cahier des charges](#1-objectif-et-cahier-des-charges)
 2. [Principe hiérarchique : projets et entités](#2-principe-hiérarchique--projets-et-entités)
 3. [Vue d'ensemble](#3-vue-densemble)
 4. [Conventions communes](#4-conventions-communes)
-5. [Documentation](#5-documentation) : Métadonnées, Raster, Projet, Concept
+5. [Documentation](#5-documentation) : Projet, Métadonnées, Concept, Personne, Raster
 6. [Unités techniques (UT)](#6-unités-techniques-ut) : UT poly, UT ligne, UT point
 7. [Unités d'observation (UO)](#7-unités-dobservation-uo) : UO poly, UO point
 8. [Unités restituées (UR)](#8-unités-restituées-ur) : UR poly
@@ -34,6 +33,23 @@
 - **Synthèse des pratiques** des participants du projet (Caviar/Inrap, Chartres Métropole, Archéologie Alsace…).
 - **Compatibilité Shapefile** : une table par type de géométrie (polygones, lignes et points séparés).
 
+### Périmètre du modèle
+
+Ce modèle est un **modèle de saisie des entités spatiales**, pas un système de gestion. Il enregistre les entités géoréférencées, leur rattachement aux projets, leur description et les liens nécessaires à leur saisie spatiale (restitutions, détails, illustration par les rasters).
+
+Il n'a pas vocation à enregistrer les relations entre unités d'enregistrement, par exemple entre un Fait et les US qui le composent, ou entre un isolat et l'US qui le contient. Ces relations, comme l'ensemble du système d'information, sont gérées par SIAMOIS.
+
+### Simplicité
+
+Le modèle doit rester complet, mais exploitable par un utilisateur humain non expert. Ce principe guide plusieurs choix :
+
+- des noms de champs explicites, même longs, plutôt que des abréviations ;
+- des valeurs lisibles (termes, noms) plutôt que des identifiants numériques, avec des référentiels liés par la valeur (cf. [§4.1](#41-vocabulaire-contrôlé-et-référentiels)) ;
+- des valeurs multiples dans un seul champ, séparées par des virgules, plutôt que des tables supplémentaires ;
+- un nombre de tables limité, pour que le modèle puisse être lu, et en partie rempli, dans un tableur.
+
+Quand une solution plus rigoureuse rendrait le modèle plus complexe, la simplicité est privilégiée. Les implémentations peuvent compenser ce choix par des aides à la saisie et des contrôles.
+
 ### Le modèle et ses implémentations
 
 Le modèle de données est distinct des outils qui l'exploitent (GeoPackage, projet QGIS, plugin, tableur, base de données…).
@@ -42,6 +58,16 @@ Le modèle de données est distinct des outils qui l'exploitent (GeoPackage, pro
 - **Les implémentations** (front-ends) exploitent le modèle en fonction d'un objectif défini : synchronisation avec SIAMOIS ou un programme équivalent, exploitation spécifique et poussée des données spatiales, ou toute autre finalité. Elles peuvent ajouter des fonctionnalités (formulaires, listes de valeurs, contrôles, automatisations) sans modifier le modèle.
 
 Ce modèle est développé pour la synchronisation avec SIAMOIS. Il sera accompagné d'un GeoPackage préformaté et, à terme, d'un plugin QGIS. Ce plugin permettra d'opérer simplement la synchronisation avec SIAMOIS et d'assurer le bon enregistrement et la bonne gestion des données. Les utilisateurs restent libres de développer d'autres solutions.
+
+### Contraintes du format GeoPackage
+
+L'implémentation de référence du modèle est un GeoPackage, c'est-à-dire une base SQLite normalisée par l'OGC. Ce format impose plusieurs règles, dont le modèle tient compte :
+
+- **une clé primaire entière par table** : chaque table a une clé primaire formée d'un seul champ entier, que QGIS utilise aussi pour modifier les données. C'est le cas de toutes les tables du modèle, y compris les référentiels (`idconcept`, `idpersonne`) et les tables de liaison (`idlien`), dont le couple de clés étrangères est par ailleurs unique ;
+- **une seule colonne de géométrie par table**, d'un type déclaré (polygone, ligne ou point) : d'où une table par type de géométrie ;
+- **un système de coordonnées déclaré pour chaque table géographique**, dans les tables internes du GeoPackage. Le champ `epsg` des métadonnées le rappelle pour l'utilisateur et pour les échanges ;
+- **des types de champs limités** : entier (`integer`), réel, texte (`text`), date, booléen et géométrie. Le modèle n'utilise donc pas de types plus élaborés (listes, tableaux…), ce qui explique notamment les valeurs multiples séparées par des virgules ;
+- **des contraintes appliquées par le logiciel** : les clés étrangères, l'unicité et les valeurs obligatoires sont inscrites dans la base, mais les clés étrangères ne sont vérifiées que si le logiciel qui écrit les données active ce contrôle. Les règles plus complexes (cf. [§11](#11-règles-de-contrôle)) sont assurées par des vues de contrôle ou par le plugin QGIS.
 
 ---
 
@@ -54,7 +80,7 @@ Le modèle sert à gérer des données spatiales destinées à être synchronis�
 3. Le projet parent peut éventuellement contenir les entités de tous ses projets enfants.
 
 Un **projet** correspond au sens entendu dans Siamois, soit une activité archéologique portant sur un objectif scientifique défini, menée sur une période donnée. L'objectif de ce schéma étant la production et la gestion de données géoréférencées, il ajoute au projet la notion d'emprise spatiale.
-Une **entité** correspond à toutes les autres éléments géoréférencés pouvant être rattachés à une forme vectorielle : les Unités Techniques (UT), les Unités d'Observation (UO), les Unités Restituées (UR), les Unités de Détail (UD) et les emprises de rasters. La correspondance avec le modèle de Siamois est présenté dans la vue d'ensemble (cf. [§3](#3-vue_d'ensemble)) 
+Une **entité** correspond à toutes les autres éléments géoréférencés pouvant être rattachés à une forme vectorielle : les Unités Techniques (UT), les Unités d'Observation (UO), les Unités Restituées (UR), les Unités de Détail (UD) et les emprises de rasters. La correspondance avec le modèle de Siamois est présenté dans la vue d'ensemble (cf. [§3](#3-vue-densemble)) 
 
 Un jeu de données (par exemple un GeoPackage) peut donc contenir plusieurs projets, mais chaque entité n'y est rattachée qu'à un seul d'entre eux.
 
@@ -83,6 +109,7 @@ Les UR, les UD et les emprises de rasters dépendent d'autres entités (les UO, 
 | Documentation             | `projet`      | polygone  | Projet                 | Projet SIAMOIS et son emprise spatiale                                                         |
 | Documentation             | `metadonnees` | aucune    | Document               | Métadonnées documentaires et spatiales du jeu de données                                       |
 | Documentation             | `concept`     | aucune    | —                      | Vocabulaire : correspondance entre les termes saisis et leurs URI                              |
+| Documentation             | `personne`    | aucune    | —                      | Référentiel des personnes et organismes cités dans les autres tables                           |
 | Documentation             | `raster`      | polygone  | Document               | Emprises des images matricielles géoréférencées                                                |
 | Unités techniques (UT)    | `ut_poly`     | polygone  | Unité d'enregistrement | Emprise, apport ou un enlèvement de matière déterminé par un choix technique ou méthodologique |
 | Unités techniques (UT)    | `ut_ligne`    | ligne     | Unité d'enregistrement | Axes de coupe                                                                                  |
@@ -111,6 +138,7 @@ config:
 erDiagram
     direction lr
     CONCEPT
+    PERSONNE
     PROJET |o--o{ PROJET : "contient"
     PROJET ||--|| METADONNEES : "documente"
     PROJET ||--o{ UT_POLY : "comprend"
@@ -293,44 +321,51 @@ erDiagram
         geometry geom "polygone"
     }
     LIEN_DOC_UOPOLY {
-        integer iddoc PK, FK
-        integer iduopoly PK, FK
+        integer idlien PK
+        integer iddoc FK "UNIQUE (iddoc, iduopoly)"
+        integer iduopoly FK
         text autsaisie
         date datesaisie
     }
     LIEN_DOC_UOPT {
-        integer iddoc PK, FK
-        integer iduopt PK, FK
+        integer idlien PK
+        integer iddoc FK "UNIQUE (iddoc, iduopt)"
+        integer iduopt FK
         text autsaisie
         date datesaisie
     }
     LIEN_UOPOLY_URPOLY {
-        integer iduopoly PK, FK
-        integer idurpoly PK, FK
+        integer idlien PK
+        integer iduopoly FK "UNIQUE (iduopoly, idurpoly)"
+        integer idurpoly FK
         text autsaisie
         date datesaisie
     }
     LIEN_UOPOLY_UDPOLY {
-        integer iduopoly PK, FK
-        integer idudpoly PK, FK
+        integer idlien PK
+        integer iduopoly FK "UNIQUE (iduopoly, idudpoly)"
+        integer idudpoly FK
         text autsaisie
         date datesaisie
     }
     LIEN_URPOLY_UDPOLY {
-        integer idurpoly PK, FK
-        integer idudpoly PK, FK
+        integer idlien PK
+        integer idurpoly FK "UNIQUE (idurpoly, idudpoly)"
+        integer idudpoly FK
         text autsaisie
         date datesaisie
     }
     LIEN_UOPOLY_UDLGN {
-        integer iduopoly PK, FK
-        integer idudlgn PK, FK
+        integer idlien PK
+        integer iduopoly FK "UNIQUE (iduopoly, idudlgn)"
+        integer idudlgn FK
         text autsaisie
         date datesaisie
     }
     LIEN_URPOLY_UDLGN {
-        integer idurpoly PK, FK
-        integer idudlgn PK, FK
+        integer idlien PK
+        integer idurpoly FK "UNIQUE (idurpoly, idudlgn)"
+        integer idudlgn FK
         text autsaisie
         date datesaisie
     }
@@ -340,6 +375,14 @@ erDiagram
         text type_entite
         text nom_colonne
         text label
+        text uri
+        text autsaisie
+        date datesaisie
+    }
+    PERSONNE {
+        integer idpersonne PK
+        text nom "UNIQUE"
+        text typpersonne
         text uri
         text autsaisie
         date datesaisie
@@ -377,9 +420,48 @@ erDiagram
 
 En plus des champs spécifiques à chaque table, le schéma repose sur des familles de champs qui se répètent d'une table à l'autre.
 
-### 4.1 Triplet d'identification
+### 4.1 Vocabulaire contrôlé et référentiels
 
-Chaque table possède trois champs construits sur le même modèle, suffixés par l'abréviation de la table. Le type est issu d'un vocabulaire contrôlé (cf. [§4.7](#47-vocabulaire-contrôlé--table-concept)) :
+Conformément au principe de SIAMOIS, le vocabulaire est géré dans des thésaurus et des référentiels dédiés (par exemple une instance Opentheso). Dans ce modèle, les champs de vocabulaire contiennent **uniquement le terme ou le nom**, en texte. Le lien entre chaque valeur et son URI pérenne est porté par deux tables :
+
+- la table `concept` pour le vocabulaire (cf. [§5.3](#53-concept)) ;
+- la table `personne` pour les personnes et les organismes (cf. [§5.4](#54-personne)).
+
+Ces deux tables fonctionnent comme des **référentiels** : on y choisit les valeurs à saisir, et on les complète quand une valeur manque. Le lien se fait par la valeur elle-même, sans clé étrangère. Ce choix répond à deux besoins :
+
+- **données vivantes** : une valeur n'est saisie qu'à un seul endroit, dans l'enregistrement. Son URI se modifie une seule fois, dans le référentiel, sans risque de désaccord entre deux colonnes ;
+- **lisibilité et souplesse** : un enregistrement reste compréhensible sans le référentiel, dans un SIG, un tableur ou un export. La saisie libre reste possible, et aucune jointure n'est nécessaire pour lire les données.
+
+En contrepartie, le lien n'est pas garanti par la base : une valeur absente du référentiel est acceptée, mais signalée. Une valeur modifiée dans le référentiel (par exemple un changement de nom) doit aussi être modifiée dans les enregistrements qui la citent.
+
+Les référentiels peuvent être utilisés de deux manières :
+
+- on saisit d'abord les valeurs dans les enregistrements, puis on complète les URI dans le référentiel ;
+- ou on remplit d'abord le référentiel, et il sert de liste de valeurs (par exemple des menus déroulants) pour chaque champ.
+
+Règles :
+
+- un champ à plusieurs valeurs les sépare par des virgules. Chaque valeur correspond alors à une ligne du référentiel, et une valeur ne doit pas contenir de virgule ;
+- une valeur absente du référentiel n'est pas bloquée (saisie libre), mais elle est signalée (cf. [§11](#11-règles-de-contrôle)).
+
+**Champs à plusieurs valeurs** : `dc_subject`, `dc_coverage` et tous les champs désignant des personnes ou des organismes (`autsaisie`, `ro`, `dc_creator`, `dc_publish`). La même convention s'applique à `dc_source` et `dc_relation`, qui peuvent citer plusieurs ressources (URI séparées par des virgules), sans passer par un référentiel.
+
+Le choix d'un champ unique, aux valeurs séparées par des virgules, plutôt que d'une table complémentaire (une ligne par valeur) découle du principe de simplicité du modèle (cf. [§1](#1-objectif-et-cahier-des-charges)) : un champ reste une seule cellule, lisible et modifiable par un humain, y compris dans un tableur, et le nombre de tables reste limité. Ce n'est pas la solution la plus rigoureuse : les valeurs ne peuvent être contrôlées qu'une à une, après la saisie. Les implémentations peuvent compenser cette limite (aide à la saisie, contrôles).
+
+Champs concernés :
+
+| Référentiel | Source | Champs |
+|---|---|---|
+| `concept` | Thésaurus de SIAMOIS (Opentheso) | `typ…` (toutes les tables), `interpret`, `metacquis` |
+| `concept` | Modèle de SIAMOIS | `table_siamois` (toutes les tables, sauf les tables de liaison et les référentiels) |
+| `concept` | Vocabulaires externes normalisés | `dc_subject` (PACTOLS), `dc_type` (DCMI Type), `dc_format` (types MIME, IANA), `dc_lang` (ISO 639-3), `dc_right` (licences), `dc_coverage` (GeoNames, PeriodO), `alti` et `geoid` (registres EPSG, IGN) |
+| `personne` | Référentiels de personnes et d'organismes (SIAMOIS, ORCID, IdRef, ROR…) | `autsaisie` (toutes les tables, y compris les tables de liaison), `ro`, `dc_creator`, `dc_publish` |
+
+Le champ `epsg` reste un code numérique (`integer`) : le système de coordonnées est déjà déclaré par les formats spatiaux (GeoPackage, PostGIS…).
+
+### 4.2 Triplet d'identification
+
+Chaque table possède trois champs construits sur le même modèle, suffixés par l'abréviation de la table. Le type est issu d'un vocabulaire contrôlé (cf. [§4.1](#41-vocabulaire-contrôlé-et-référentiels)) :
 
 | Préfixe | Type | Rôle | Exemple (table `ut_poly`) |
 |---|---|---|---|
@@ -387,7 +469,7 @@ Chaque table possède trois champs construits sur le même modèle, suffixés pa
 | `num…` | text | Numéro d'enregistrement « métier », tel qu'utilisé par l'équipe | `numutpoly` = `TR03` |
 | `typ…` | text | Type de l'entité, issu d'un vocabulaire contrôlé | `typutpoly` = `tranchée` |
 
-### 4.2 Rattachement au projet
+### 4.3 Rattachement au projet
 
 Présent dans toutes les tables d'entités (UT, UO, UR, UD, emprises de rasters), conformément au principe hiérarchique (cf. [§2](#2-principe-hiérarchique--projets-et-entités)) :
 
@@ -395,17 +477,17 @@ Présent dans toutes les tables d'entités (UT, UO, UR, UD, emprises de rasters)
 |---|---|---|---|---|
 | `idprojet` | integer | oui | Clé étrangère vers le projet de rattachement (`projet.idprojet`). Une entité n'appartient qu'à un seul projet. | `1` |
 
-### 4.3 Champs de traçabilité
+### 4.4 Champs de traçabilité
 
 Présents dans toutes les tables, y compris les tables de liaison :
 
 | Champ | Type | Obligatoire | Description | Exemples |
 |---|---|---|---|---|
 | `com` | text | non | Commentaire libre | `Limite sud incertaine, perturbée par un réseau moderne` |
-| `autsaisie` | text | oui | Auteur de la saisie (personne qui a créé l'enregistrement) | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie (personnes qui ont créé l'enregistrement) | `Quentin Verriez` ; `Quentin Verriez, Marie Dupont` |
 | `datesaisie` | date | oui | Date de la saisie, au format ISO 8601 (AAAA-MM-JJ) | `2026-10-07` |
 
-### 4.4 Géométrie
+### 4.5 Géométrie
 
 | Champ  | Type     | Obligatoire | Description                                                                                                                                     | Exemples          |
 | ------ | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
@@ -413,7 +495,7 @@ Présents dans toutes les tables, y compris les tables de liaison :
 
 Le champ `geom` est facultatif : une entité peut être enregistrée avant d'être levée ou vectorisée.
 
-### 4.5 Méthode d'acquisition
+### 4.6 Méthode d'acquisition
 
 Présent dans les UT, les UO et les UR :
 
@@ -421,7 +503,7 @@ Présent dans les UT, les UO et les UR :
 |---|---|---|---|---|
 | `metacquis` | text | non | Méthode d'acquisition de la donnée spatiale | `GNSS RTK` ; `GNSS post-traité` ; `tachéomètre` ; `vectorisation photogrammétrique` ; `système local (carroyage)` |
 
-### 4.6 Chronologie
+### 4.7 Chronologie
 
 Présents dans les UO et les UR :
 
@@ -430,39 +512,9 @@ Présents dans les UO et les UR :
 | `datedebut` | integer | non | Borne chronologique absolue inférieure (année ; négative avant notre ère) | `-50` ; `1150` |
 | `datefin` | integer | non | Borne chronologique absolue supérieure (année ; négative avant notre ère) | `150` ; `1300` |
 
-### 4.7 Vocabulaire contrôlé : table concept
-
-Conformément au principe de SIAMOIS, le vocabulaire est géré dans des thésaurus et référentiels dédiés (par exemple une instance Opentheso). Dans ce schéma, les champs de vocabulaire contiennent **uniquement le terme**, en texte. Le lien entre chaque terme et son URI pérenne est porté par une table unique, la table `concept` (cf. [§5.4](#54-concept)).
-
-Ce choix répond à deux besoins :
-
-- **données vivantes** : un terme n'est saisi qu'à un seul endroit, dans l'entité. Son URI se modifie une seule fois, dans la table `concept`, sans risque de désaccord entre deux colonnes ;
-- **souplesse de saisie** : les champs de vocabulaire ne sont pas des clés étrangères. La saisie libre reste possible, et aucune jointure n'est nécessaire pour lire les données dans un SIG ou un tableur.
-
-La table `concept` peut être utilisée de deux manières :
-
-- on saisit d'abord les termes dans les entités, puis on complète les URI dans la table `concept` ;
-- ou on remplit d'abord la table `concept`, et elle sert de liste de valeurs (menus déroulants) pour chaque champ, filtrée selon le type de l'entité.
-
-Règles :
-
-- un champ peut contenir plusieurs valeurs, séparées par des virgules (par exemple `dc_subject`). Chaque valeur correspond alors à une ligne de la table `concept`, et un terme ne doit pas contenir de virgule ;
-- un terme absent de la table `concept` n'est pas bloqué (saisie libre), mais il est signalé (cf. [§11](#11-règles-de-contrôle)).
-
-Champs concernés :
-
-| Source du vocabulaire | Champs |
-|---|---|
-| Thésaurus de SIAMOIS (Opentheso) | `typ…` (toutes les tables), `interpret`, `metacquis` |
-| Référentiels de personnes et d'organismes (SIAMOIS, ORCID, IdRef, ROR…) | `autsaisie` (toutes les tables, y compris les tables de liaison), `ro`, `dc_creator`, `dc_publish` |
-| Modèle de SIAMOIS | `table_siamois` (toutes les tables, sauf les tables de liaison et la table `concept`) |
-| Vocabulaires externes normalisés | `dc_subject` (PACTOLS), `dc_type` (DCMI Type), `dc_format` (types MIME, IANA), `dc_lang` (ISO 639-3), `dc_right` (licences), `dc_coverage` (GeoNames, PeriodO), `alti` et `geoid` (registres EPSG, IGN) |
-
-Le champ `epsg` reste un code numérique (`integer`) : le système de coordonnées est déjà déclaré par les formats spatiaux (GeoPackage, PostGIS…).
-
 ### 4.8 Correspondance avec le modèle SIAMOIS
 
-Présent dans toutes les tables, sauf les tables de liaison et la table `concept`. Ce champ indique, pour chaque enregistrement, la table du modèle SIAMOIS à laquelle il correspond. La correspondance n'est pas figée par table : elle peut varier d'un enregistrement à l'autre (par exemple, une UO point peut correspondre à du mobilier ou à un autre type d'objet de SIAMOIS), ce qui garde le modèle flexible.
+Présent dans toutes les tables, sauf les tables de liaison et les référentiels (`concept`, `personne`). Ce champ indique, pour chaque enregistrement, la table du modèle SIAMOIS à laquelle il correspond. La correspondance n'est pas figée par table : elle peut varier d'un enregistrement à l'autre (par exemple, une UO point peut correspondre à du mobilier ou à un autre type d'objet de SIAMOIS), ce qui garde le modèle flexible.
 
 | Champ | Type | Obligatoire | Description | Exemples |
 |---|---|---|---|---|
@@ -480,45 +532,118 @@ La valeur par défaut de chaque table est la correspondance donnée dans la vue 
 | `ur_poly` | `Unité d'enregistrement` |
 | `ud_poly`, `ud_ligne` | `Unité d'enregistrement` |
 
-Les tables de liaison et la table `concept` n'ont pas ce champ : elles ne correspondent à aucun objet de SIAMOIS. Les premières portent les relations entre deux entités, la seconde le vocabulaire.
+Les tables de liaison et les référentiels (`concept`, `personne`) n'ont pas ce champ : ils ne correspondent à aucun objet de SIAMOIS. Les premières portent les relations entre deux entités, les seconds le vocabulaire et les personnes.
 
 ---
 
 ## 5. Documentation
 
-### 5.1 Métadonnées
+### 5.1 Projet
+
+Projet au sens entendu dans SIAMOIS : une activité archéologique portant sur un objectif scientifique défini, menée sur une période donnée. Le schéma ajoute au projet la notion d'emprise spatiale (par exemple l'emprise prescrite ou autorisée d'une opération). Un projet peut appartenir à un projet parent.
+
+**Géométrie attendue** : polygone (plg)
+
+| Champ             | Type                | Oblig. | Description                                                                             | Exemples                                                                                                                                                                                                                                                    |
+| ----------------- | ------------------- | ------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `idprojet`        | integer             | oui    | Clé primaire                                                                            | `1`                                                                                                                                                                                                                                                         |
+| `idprojet_parent` | integer             | non    | Clé étrangère vers le projet parent ; vide pour un projet racine                        | `NULL` ; `1`                                                                                                                                                                                                                                                |
+| `numoa`           | text                | non    | Numéro d'opération attribué par une autorité administrative (SRA)                       | n° d'opération Patriarche ; n° d'arrêté de prescription                                                                                                                                                                                                     |
+| `numprojet`       | text                | oui    | Numéro « métier » du projet ou de l'institution                                         | `CH-2026-014` ; `F12345`                                                                                                                                                                                                                                    |
+| `typprojet`       | text                | oui    | Type du projet                                                                          | `diagnostic` ; `fouille préventive` ; `évaluation` ; `prospection` ; `fouille bâti` ; `diagnostic bâti` ; `découverte fortuite` ; `fouille programmée` ; `sauvetage` ; `sondage` ; `gisement` ; `surveillance` ; `étude documentaire` ; `étude géophysique` |
+| `table_siamois`   | text                | oui    | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Projet`) | `Projet`                                                                                                                                                                                                                                                    |
+| `ro`              | text                | oui    | Responsable(s) scientifique(s) du projet                                                | `Marie Dupont` ; `Marie Dupont, Jean Martin`                                                                                                                                                                                                                |
+| `com`             | text                | non    | Commentaire libre                                                                       | `Emprise réduite après modification du projet d'aménagement`                                                                                                                                                                                                |
+| `autsaisie`       | text                | oui    | Auteur(s) de la saisie                                                                  | `Marie Dupont`                                                                                                                                                                                                                                              |
+| `datesaisie`      | date                | oui    | Date de la saisie                                                                       | `2026-10-07`                                                                                                                                                                                                                                                |
+| `geom`            | geometry (polygone) | non    | Géométrie du projet                                                                     | `POLYGON((587000 6814100, 587250 6814100, 587250 6814300, 587000 6814300, 587000 6814100))`                                                                                                                                                                 |
+
+### 5.2 Métadonnées
 
 Métadonnées documentaires et spatiales des données d'un projet. Chaque projet a une seule fiche de métadonnées. Les 15 éléments du **Dublin Core** (préfixe `dc_`) sont complétés par les informations de référence spatiale (`epsg`, `alti`, `geoid`).
 
 **Géométrie attendue** : aucune (table attributaire)
 
-| Champ           | Type    | Oblig. | Description                                                                                                                   | Exemples                                                                                                                         |
-| --------------- | ------- | ------ | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `idmeta`        | integer | oui    | Clé primaire                                                                                                                  | `1`                                                                                                                              |
-| `idprojet`      | integer | oui    | Clé étrangère vers le projet documenté (unique : une fiche par projet)                                                        | `1`                                                                                                                              |
-| `table_siamois` | text    | oui    | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Document`)                                     | `Document`                                                                                                                       |
-| `dc_title`      | text    | oui    | Nom du jeu de données spatiales                                                                                               | `Données spatiales de la fouille de la rue des Écuyers, Chartres (2026)`                                                         |
-| `dc_creator`    | text    | oui    | Nom de la personne, de l'organisation ou du service responsable de la création du contenu du jeu de données                   | `Direction de l'Archéologie de Chartres Métropole` ; `Marie Dupont`                                                              |
-| `dc_subject`    | text    | oui    | Thème du contenu du jeu de données (mots-clés, expressions, codes de classification)                                          | `archéologie préventive, habitat, Antiquité`                                                                                     |
-| `dc_descri`     | text    | oui    | Présentation du contenu du jeu de données (contexte et objectifs du projet)                                                   | `Levés topographiques et vectorisation des vestiges de la fouille préventive menée en 2026 avant la construction d'un immeuble…` |
-| `dc_publish`    | text    | oui    | Nom de la personne, de l'organisation ou du service responsable de la mise à disposition ou de la diffusion du jeu de données | `Inrap` ; `Archéologie Alsace`                                                                                                   |
-| `dc_date`       | text    | oui    | Date de création ou de mise à disposition du jeu de données (ISO 8601 conseillé)                                              | `2026-10-07` ; `2026`                                                                                                            |
-| `dc_type`       | text    | oui    | Type DCMI                                                                                                                     | `Dataset` ; `Collection`                                                                                                         |
-| `dc_format`     | text    | oui    | Type MIME du jeu de données                                                                                                   | `application/geopackage+sqlite3` ; `application/x-shapefile`                                                                     |
-| `dc_id`         | text    | non    | Référence univoque au jeu de données (URI)                                                                                    | `https://doi.org/10.34847/nkl.xxxxxxxx`                                                                                          |
-| `dc_source`     | text    | non    | Référence à une ou plusieurs ressources dont le jeu de données est dérivé (URI)                                               | URI du jeu de données brut d'une opération précédente, d'un levé topographique plus ancien, etc.                                 |
-| `dc_lang`       | text    | oui    | Langue du contenu intellectuel du jeu de données                                                                              | `français`                                                                                                                       |
-| `dc_relation`   | text    | non    | Référence à une ressource apparentée                                                                                          | URI du rapport d'opération                                                                                                       |
-| `dc_coverage`   | text    | oui    | Couverture spatio-temporelle du jeu de données (lieux et périodes)                                                            | `Chartres, Antiquité`                                                                                                            |
-| `dc_right`      | text    | oui    | Informations sur les droits associés au jeu de données                                                                        | `Licence Ouverte 2.0` ; `CC BY 4.0`                                                                                              |
-| `epsg`          | integer | oui    | Code EPSG du système de coordonnées de référence (ou grille de conversion) du jeu de données                                  | `2154` (RGF93 / Lambert-93) ; `3948` (RGF93 / CC48) ; `4326` (WGS 84)                                                            |
-| `alti`          | text    | oui    | Nom du système de référence altimétrique de référence utilisé par le jeu de données                                           | `NGF-IGN69` ; `NGF-IGN78`                                                                                                        |
-| `geoid`         | text    | oui    | Nom de la surface de conversion altimétrique utilisée par le jeu de données                                                   | `RAF20` ; `RAF18b` ; `aucune`                                                                                                    |
-| `autsaisie`     | text    | oui    | Auteur de la saisie                                                                                                           | `Quentin Verriez`                                                                                                                |
-| `datesaisie`    | date    | oui    | Date de la saisie                                                                                                             | `2026-10-07`                                                                                                                     |
-| `com`           | text    | non    | Commentaire libre                                                                                                             |                                                                                                                                  |
+| Champ           | Type    | Oblig. | Description                                                                                                                                              | Exemples                                                                                                                         |
+| --------------- | ------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `idmeta`        | integer | oui    | Clé primaire                                                                                                                                             | `1`                                                                                                                              |
+| `idprojet`      | integer | oui    | Clé étrangère vers le projet documenté (unique : une fiche par projet)                                                                                   | `1`                                                                                                                              |
+| `table_siamois` | text    | oui    | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Document`)                                                                | `Document`                                                                                                                       |
+| `dc_title`      | text    | oui    | Nom du jeu de données spatiales                                                                                                                          | `Données spatiales de la fouille de la rue des Écuyers, Chartres (2026)`                                                         |
+| `dc_creator`    | text    | oui    | Nom de la personne, de l'organisation ou du service responsable de la création du contenu du jeu de données (une ou plusieurs valeurs)                   | `Direction de l'Archéologie de Chartres Métropole` ; `Marie Dupont`                                                              |
+| `dc_subject`    | text    | oui    | Thème du contenu du jeu de données (mots-clés, expressions, codes de classification) (une ou plusieurs valeurs)                                          | `archéologie préventive, habitat, Antiquité`                                                                                     |
+| `dc_descri`     | text    | oui    | Présentation du contenu du jeu de données (contexte et objectifs du projet)                                                                              | `Levés topographiques et vectorisation des vestiges de la fouille préventive menée en 2026 avant la construction d'un immeuble…` |
+| `dc_publish`    | text    | oui    | Nom de la personne, de l'organisation ou du service responsable de la mise à disposition ou de la diffusion du jeu de données (une ou plusieurs valeurs) | `Inrap` ; `Archéologie Alsace`                                                                                                   |
+| `dc_date`       | text    | oui    | Date de création ou de mise à disposition du jeu de données (ISO 8601 conseillé)                                                                         | `2026-10-07` ; `2026`                                                                                                            |
+| `dc_type`       | text    | oui    | Type DCMI                                                                                                                                                | `Dataset` ; `Collection`                                                                                                         |
+| `dc_format`     | text    | oui    | Type MIME du jeu de données                                                                                                                              | `application/geopackage+sqlite3` ; `application/x-shapefile`                                                                     |
+| `dc_id`         | text    | non    | Référence univoque au jeu de données (URI)                                                                                                               | `https://doi.org/10.34847/nkl.xxxxxxxx`                                                                                          |
+| `dc_source`     | text    | non    | Référence à une ou plusieurs ressources dont le jeu de données est dérivé (URI ; une ou plusieurs valeurs)                                               | URI du jeu de données brut d'une opération précédente, d'un levé topographique plus ancien, etc.                                 |
+| `dc_lang`       | text    | oui    | Langue du contenu intellectuel du jeu de données                                                                                                         | `français`                                                                                                                       |
+| `dc_relation`   | text    | non    | Référence à une ou plusieurs ressources apparentées (URI ; une ou plusieurs valeurs)                                                                     | URI du rapport d'opération ; URI du rapport d'opération, URI de l'archive des données brutes                                     |
+| `dc_coverage`   | text    | oui    | Couverture spatio-temporelle du jeu de données (lieux et périodes) (une ou plusieurs valeurs)                                                            | `Chartres, Antiquité`                                                                                                            |
+| `dc_right`      | text    | oui    | Informations sur les droits associés au jeu de données                                                                                                   | `Licence Ouverte 2.0` ; `CC BY 4.0`                                                                                              |
+| `epsg`          | integer | oui    | Code EPSG du système de coordonnées de référence (ou grille de conversion) du jeu de données                                                             | `2154` (RGF93 / Lambert-93) ; `3948` (RGF93 / CC48) ; `4326` (WGS 84)                                                            |
+| `alti`          | text    | oui    | Nom du système de référence altimétrique de référence utilisé par le jeu de données                                                                      | `NGF-IGN69` ; `NGF-IGN78`                                                                                                        |
+| `geoid`         | text    | oui    | Nom de la surface de conversion altimétrique utilisée par le jeu de données                                                                              | `RAF20` ; `RAF18b` ; `aucune`                                                                                                    |
+| `autsaisie`     | text    | oui    | Auteur(s) de la saisie                                                                                                                                   | `Quentin Verriez`                                                                                                                |
+| `datesaisie`    | date    | oui    | Date de la saisie                                                                                                                                        | `2026-10-07`                                                                                                                     |
+| `com`           | text    | non    | Commentaire libre                                                                                                                                        |                                                                                                                                  |
 
-### 5.2 Raster
+### 5.3 Concept
+
+Table de vocabulaire. Elle fait le lien entre les termes saisis dans les champs de vocabulaire des autres tables et leurs URI pérennes dans les thésaurus (cf. [§4.1](#41-vocabulaire-contrôlé-et-référentiels)). Les personnes et les organismes sont gérés à part, dans la table `personne` (cf. [§5.4](#54-personne)).
+
+La table `concept` n'est pas une entité : elle n'est rattachée à aucun projet (pas de champ `idprojet`), et son vocabulaire est commun à tout le jeu de données. Aucune autre table ne pointe vers elle par une clé étrangère : un terme est retrouvé par sa valeur, à partir de la table, de la colonne et du type d'entité.
+
+La colonne `type_entite` permet de gérer les homonymes : dans SIAMOIS, un même champ peut être relié à des listes de vocabulaire différentes selon le type de l'entité. Une même valeur peut donc avoir des sens, et des URI, différents selon le type.
+
+**Géométrie attendue** : aucune (table attributaire)
+
+| Champ         | Type    | Oblig. | Description                                                                                                                 | Exemples                           |
+| ------------- | ------- | ------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `idconcept`   | integer | oui    | Clé primaire technique ; elle n'est référencée par aucune autre table                                                       | `1`                                |
+| `nom_table`   | text    | oui    | Table concernée                                                                                                             | `uo_poly`                          |
+| `type_entite` | text    | non    | Type de l'entité (valeur du champ `typ…` de la table) pour lequel le terme est valable ; vide = valable pour tous les types | `Fait` ; vide                      |
+| `nom_colonne` | text    | oui    | Colonne concernée                                                                                                           | `interpret`                        |
+| `label`       | text    | oui    | Terme, tel qu'il est saisi dans la colonne concernée                                                                        | `fosse`                            |
+| `uri`         | text    | non    | URI pérenne du concept dans le thésaurus ou le référentiel ; peut être complétée après la saisie                            | URI Opentheso du concept « fosse » |
+| `autsaisie`   | text    | oui    | Auteur(s) de la saisie                                                                                                      | `Quentin Verriez`                  |
+| `datesaisie`  | date    | oui    | Date de la saisie                                                                                                           | `2026-10-29`                       |
+
+Le quadruplet `nom_table`, `type_entite`, `nom_colonne`, `label` est unique (cf. [§11](#11-règles-de-contrôle)).
+
+Exemples de lignes :
+
+| `nom_table` | `type_entite` | `nom_colonne` | `label` | `uri` |
+|---|---|---|---|---|
+| `uo_poly` | | `typuopoly` | `Fait` | URI du concept « Fait » |
+| `uo_poly` | `Fait` | `interpret` | `fosse` | URI du concept « fosse » |
+| `ut_poly` | | `metacquis` | `GNSS RTK` | URI du concept « GNSS RTK » |
+| `uo_point` | `isolat` | `interpret` | `monnaie` | URI du concept « monnaie » |
+
+### 5.4 Personne
+
+Référentiel des personnes et des organismes cités dans les autres tables : auteurs de la saisie, responsables scientifiques, producteurs et diffuseurs des données (cf. [§4.1](#41-vocabulaire-contrôlé-et-référentiels)).
+
+Contrairement à un terme de vocabulaire, une personne ou un organisme ne dépend d'aucun contexte : il est le même quelle que soit la table ou la colonne qui le cite. Chacun ne figure donc qu'une seule fois dans la table, sans précision de table ni de colonne.
+
+Comme la table `concept`, la table `personne` n'est pas une entité : elle n'est rattachée à aucun projet, et elle est commune à tout le jeu de données. Aucune autre table ne pointe vers elle par une clé étrangère : une personne ou un organisme est retrouvé par son nom.
+
+**Géométrie attendue** : aucune (table attributaire)
+
+| Champ         | Type    | Oblig. | Description                                                                                  | Exemples                                   |
+| ------------- | ------- | ------ | -------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `idpersonne`  | integer | oui    | Clé primaire technique ; elle n'est référencée par aucune autre table                        | `1`                                        |
+| `nom`         | text    | oui    | Nom, sous une forme unique : « Prénom Nom » pour une personne, nom complet pour un organisme | `Quentin Verriez` ; `Chrono-environnement` |
+| `typpersonne` | text    | oui    | Personne ou organisme                                                                        | `personne` ; `organisme`                   |
+| `uri`         | text    | non    | Identifiant pérenne (ORCID, IdRef, ROR…) ; peut être complété après la saisie                | `https://orcid.org/0000-…`                 |
+| `autsaisie`   | text    | oui    | Auteur(s) de la saisie                                                                       | `Quentin Verriez`                          |
+| `datesaisie`  | date    | oui    | Date de la saisie                                                                            | `2026-10-30`                               |
+
+Le champ `nom` est unique (cf. [§11](#11-règles-de-contrôle)). Deux homonymes se distinguent dans le nom lui-même, par exemple `Marie Dupont (Inrap)`. Un nom ne doit pas contenir de virgule, puisque la virgule sépare les valeurs multiples.
+
+### 5.5 Raster
 
 Emprise des images matricielles (rasters) géoréférencées, produites et exploitées dans le cadre d'un projet. La table stocke l'emprise et le lien vers l'image, pas l'image elle-même.
 
@@ -535,61 +660,9 @@ L'emprise d'un raster est une entité : elle est rattachée à un projet et illu
 | `table_siamois` | text | oui | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Document`) | `Document` |
 | `lien` | text | non | Lien hypertexte vers le document | `https://nakala.fr/…` ; `\\serveur\sig\raster\ortho_2026.tif` |
 | `com` | text | non | Commentaire libre | `Orthophoto drone, résolution 2 cm` |
-| `autsaisie` | text | oui | Auteur de la saisie | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie | `Quentin Verriez` |
 | `datesaisie` | date | oui | Date de la saisie | `2026-10-07` |
 | `geom` | geometry (polygone) | non | Géométrie de l'emprise couverte par le raster | `POLYGON((587100 6814200, 587180 6814200, 587180 6814260, 587100 6814260, 587100 6814200))` |
-
-### 5.3 Projet
-
-Projet au sens entendu dans SIAMOIS : une activité archéologique portant sur un objectif scientifique défini, menée sur une période donnée. Le schéma ajoute au projet la notion d'emprise spatiale (par exemple l'emprise prescrite ou autorisée d'une opération). Un projet peut appartenir à un projet parent.
-
-**Géométrie attendue** : polygone (plg)
-
-| Champ             | Type                | Oblig. | Description                                                                             | Exemples                                                                                                                                                                                                                                                    |
-| ----------------- | ------------------- | ------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `idprojet`        | integer             | oui    | Clé primaire                                                                            | `1`                                                                                                                                                                                                                                                         |
-| `idprojet_parent` | integer             | non    | Clé étrangère vers le projet parent ; vide pour un projet racine                        | `NULL` ; `1`                                                                                                                                                                                                                                                |
-| `numoa`           | text                | non    | Numéro d'opération attribué par une autorité administrative (SRA)                       | n° d'opération Patriarche ; n° d'arrêté de prescription                                                                                                                                                                                                     |
-| `numprojet`       | text                | oui    | Numéro « métier » du projet ou de l'institution                                         | `CH-2026-014` ; `F12345`                                                                                                                                                                                                                                    |
-| `typprojet`       | text                | oui    | Type du projet                                                                          | `diagnostic` ; `fouille préventive` ; `évaluation` ; `prospection` ; `fouille bâti` ; `diagnostic bâti` ; `découverte fortuite` ; `fouille programmée` ; `sauvetage` ; `sondage` ; `gisement` ; `surveillance` ; `étude documentaire` ; `étude géophysique` |
-| `table_siamois`   | text                | oui    | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Projet`) | `Projet`                                                                                                                                                                                                                                                    |
-| `ro`              | text                | oui    | Responsable scientifique du projet                                                      | `Marie Dupont`                                                                                                                                                                                                                                              |
-| `com`             | text                | non    | Commentaire libre                                                                       | `Emprise réduite après modification du projet d'aménagement`                                                                                                                                                                                                |
-| `autsaisie`       | text                | oui    | Auteur de la saisie                                                                     | `Marie Dupont`                                                                                                                                                                                                                                              |
-| `datesaisie`      | date                | oui    | Date de la saisie                                                                       | `2026-10-07`                                                                                                                                                                                                                                                |
-| `geom`            | geometry (polygone) | non    | Géométrie du projet                                                                     | `POLYGON((587000 6814100, 587250 6814100, 587250 6814300, 587000 6814300, 587000 6814100))`                                                                                                                                                                 |
-
-### 5.4 Concept
-
-Table de vocabulaire. Elle fait le lien entre les termes saisis dans les champs de vocabulaire des autres tables et leurs URI pérennes dans les thésaurus et référentiels (cf. [§4.7](#47-vocabulaire-contrôlé--table-concept)).
-
-La table `concept` n'est pas une entité : elle n'est rattachée à aucun projet (pas de champ `idprojet`), et son vocabulaire est commun à tout le jeu de données. Aucune autre table ne pointe vers elle par une clé étrangère : un terme est retrouvé par sa valeur, à partir de la table, de la colonne et du type d'entité.
-
-La colonne `type_entite` permet de gérer les homonymes : dans SIAMOIS, un même champ peut être relié à des listes de vocabulaire différentes selon le type de l'entité. Une même valeur peut donc avoir des sens, et des URI, différents selon le type.
-
-**Géométrie attendue** : aucune (table attributaire)
-
-| Champ         | Type    | Oblig. | Description                                                                                                                 | Exemples                           |
-| ------------- | ------- | ------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `idconcept`   | integer | oui    | Clé primaire technique ; elle n'est référencée par aucune autre table                                                       | `1`                                |
-| `nom_table`   | text    | oui    | Table concernée                                                                                                             | `uo_poly`                          |
-| `type_entite` | text    | non    | Type de l'entité (valeur du champ `typ…` de la table) pour lequel le terme est valable ; vide = valable pour tous les types | `Fait` ; vide                      |
-| `nom_colonne` | text    | oui    | Colonne concernée                                                                                                           | `interpret`                        |
-| `label`       | text    | oui    | Terme, tel qu'il est saisi dans la colonne concernée                                                                        | `fosse`                            |
-| `uri`         | text    | non    | URI pérenne du concept dans le thésaurus ou le référentiel ; peut être complétée après la saisie                            | URI Opentheso du concept « fosse » |
-| `autsaisie`   | text    | oui    | Auteur de la saisie                                                                                                         | `Quentin Verriez`                  |
-| `datesaisie`  | date    | oui    | Date de la saisie                                                                                                           | `2026-10-29`                       |
-
-Le quadruplet `nom_table`, `type_entite`, `nom_colonne`, `label` est unique (cf. [§11](#11-règles-de-contrôle)).
-
-Exemples de lignes :
-
-| `nom_table` | `type_entite` | `nom_colonne` | `label` | `uri` |
-|---|---|---|---|---|
-| `uo_poly` | | `typuopoly` | `Fait` | URI du concept « Fait » |
-| `uo_poly` | `Fait` | `interpret` | `fosse` | URI du concept « fosse » |
-| `ut_poly` | | `metacquis` | `GNSS RTK` | URI du concept « GNSS RTK » |
-| `ut_poly` | | `autsaisie` | `Quentin Verriez` | `https://orcid.org/0000-…` |
 
 ---
 
@@ -611,7 +684,7 @@ Unité technique de surface réalisée dans le cadre d’un projet, définissant
 | `typutpoly`     | text                | oui    | Type d'unité technique de surface                                                                       | `tranchée` ; `sondage` ; `sondage profond` ; `fenêtre` ; `décapage` ; `palier` ; `secteur` ; `carré` ; `passe` ; `rampe` ; `prospection` |
 | `table_siamois` | text                | oui    | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Unité d'enregistrement`) | `Unité d'enregistrement`                                                                                                                 |
 | `com`           | text                | non    | Commentaire libre                                                                                       | `Tranchée élargie au niveau du fait F12`                                                                                                 |
-| `autsaisie`     | text                | oui    | Auteur de la saisie                                                                                     | `Quentin Verriez`                                                                                                                        |
+| `autsaisie`     | text                | oui    | Auteur(s) de la saisie                                                                                  | `Quentin Verriez`                                                                                                                        |
 | `datesaisie`    | date                | oui    | Date de la saisie                                                                                       | `2026-10-07`                                                                                                                             |
 | `geom`          | geometry (polygone) | non    | Géométrie de l'unité technique                                                                          | `POLYGON((587010 6814120, 587060 6814120, 587060 6814122.5, 587010 6814122.5, 587010 6814120))`                                          |
 | `metacquis`     | text                | non    | Méthode d'acquisition de la donnée                                                                      | `GNSS RTK` ; `tachéomètre`                                                                                                               |
@@ -630,7 +703,7 @@ Unité technique linéaire réalisée dans le cadre d'un projet (axe de coupe…
 | `typutlgn`      | text             | oui    | Type d'unité technique linéaire                                                                         | `coupe archéologique` ; `coupe géomorphologique` |
 | `table_siamois` | text             | oui    | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Unité d'enregistrement`) | `Unité d'enregistrement`                         |
 | `com`           | text             | non    | Commentaire libre                                                                                       | `Coupe longitudinale du fossé F4`                |
-| `autsaisie`     | text             | oui    | Auteur de la saisie                                                                                     | `Quentin Verriez`                                |
+| `autsaisie`     | text             | oui    | Auteur(s) de la saisie                                                                                  | `Quentin Verriez`                                |
 | `datesaisie`    | date             | oui    | Date de la saisie                                                                                       | `2026-10-07`                                     |
 | `geom`          | geometry (ligne) | non    | Géométrie de l'unité technique                                                                          | `LINESTRING(587020 6814130, 587024 6814133)`     |
 | `metacquis`     | text             | non    | Méthode d'acquisition de la donnée                                                                      | `tachéomètre`                                    |
@@ -649,7 +722,7 @@ Unité technique ponctuelle réalisée dans le cadre d'un projet.
 | `typutpt`       | text             | oui    | Type de point                                                                                           | `cible` ; `altimétrie` ; `log` ; `station` |
 | `table_siamois` | text             | oui    | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Unité d'enregistrement`) | `Unité d'enregistrement`                   |
 | `com`           | text             | non    | Commentaire libre                                                                                       | `Cible photogrammétrique n° 4`             |
-| `autsaisie`     | text             | oui    | Auteur de la saisie                                                                                     | `Quentin Verriez`                          |
+| `autsaisie`     | text             | oui    | Auteur(s) de la saisie                                                                                  | `Quentin Verriez`                          |
 | `datesaisie`    | date             | oui    | Date de la saisie                                                                                       | `2026-10-07`                               |
 | `geom`          | geometry (point) | non    | Géométrie du point                                                                                      | `POINT(587031.25 6814140.80)`              |
 | `metacquis`     | text             | non    | Méthode d'acquisition de la donnée                                                                      | `GNSS RTK`                                 |
@@ -679,7 +752,7 @@ Correspondance SIAMOIS : Unités d'enregistrement.
 | `datedebut` | integer | non | Borne chronologique absolue inférieure | `-50` |
 | `datefin` | integer | non | Borne chronologique absolue supérieure | `150` |
 | `com` | text | non | Commentaire libre | `Comblement charbonneux` |
-| `autsaisie` | text | oui | Auteur de la saisie | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie | `Quentin Verriez` |
 | `datesaisie` | date | oui | Date de la saisie | `2026-10-07` |
 | `geom` | geometry (polygone) | non | Géométrie de l'unité | `POLYGON((587040 6814150, 587041.2 6814150, 587041.2 6814151.1, 587040 6814151.1, 587040 6814150))` |
 | `metacquis` | text | non | Méthode d'acquisition de la donnée | `vectorisation photogrammétrique` |
@@ -703,7 +776,7 @@ Correspondance SIAMOIS : Mobilier.
 | `datedebut` | integer | non | Borne chronologique absolue inférieure | `270` |
 | `datefin` | integer | non | Borne chronologique absolue supérieure | `275` |
 | `com` | text | non | Commentaire libre | `Découvert au fond du fossé F4` |
-| `autsaisie` | text | oui | Auteur de la saisie | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie | `Quentin Verriez` |
 | `datesaisie` | date | oui | Date de la saisie | `2026-10-07` |
 | `geom` | geometry (point) | non | Géométrie de l'unité | `POINT(587045.12 6814152.47)` |
 | `metacquis` | text | non | Méthode d'acquisition de la donnée | `tachéomètre` |
@@ -733,7 +806,7 @@ Une UR découle toujours d'au moins une UO poly ; une UO poly peut être associ�
 | `datedebut` | integer | non | Borne chronologique absolue inférieure | `-450` |
 | `datefin` | integer | non | Borne chronologique absolue supérieure | `-250` |
 | `com` | text | non | Commentaire libre | `Restitution hypothétique, angle nord-est non observé` |
-| `autsaisie` | text | oui | Auteur de la saisie | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie | `Quentin Verriez` |
 | `datesaisie` | date | oui | Date de la saisie | `2026-10-07` |
 | `geom` | geometry (polygone) | non | Géométrie de l'unité | `POLYGON((587060 6814170, 587066 6814170, 587066 6814175, 587060 6814175, 587060 6814170))` |
 | `metacquis` | text | non | Méthode d'acquisition de la donnée | `vectorisation (restitution)` |
@@ -758,7 +831,7 @@ Détails linéaires d'unités d'observation ou d'unités restituées. Une UD est
 | `typudlgn` | text | oui | Type d'UD | `pierre à pierre` ; `détail objet` ; `limite de creusement` |
 | `table_siamois` | text | oui | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Unité d'enregistrement`) | `Unité d'enregistrement` |
 | `com` | text | non | Commentaire libre | `Limite de rubéfaction` |
-| `autsaisie` | text | oui | Auteur de la saisie | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie | `Quentin Verriez` |
 | `datesaisie` | date | oui | Date de la saisie | `2026-10-07` |
 | `geom` | geometry (ligne) | non | Géométrie de l'UD | `LINESTRING(587040.2 6814150.3, 587040.9 6814150.8, 587041.0 6814151.0)` |
 
@@ -776,7 +849,7 @@ Détails polygonaux d'unités d'observation ou d'unités restituées. Une UD est
 | `typudpoly` | text | oui | Type d'UD | `pierre à pierre` ; `détail objet` |
 | `table_siamois` | text | oui | Table du modèle SIAMOIS correspondant à l'enregistrement (valeur par défaut : `Unité d'enregistrement`) | `Unité d'enregistrement` |
 | `com` | text | non | Commentaire libre | `Bloc calcaire équarri` |
-| `autsaisie` | text | oui | Auteur de la saisie | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie | `Quentin Verriez` |
 | `datesaisie` | date | oui | Date de la saisie | `2026-10-07` |
 | `geom` | geometry (polygone) | non | Géométrie de l'UD | `POLYGON((587050 6814160, 587050.4 6814160, 587050.4 6814160.3, 587050 6814160.3, 587050 6814160))` |
 
@@ -784,7 +857,7 @@ Détails polygonaux d'unités d'observation ou d'unités restituées. Une UD est
 
 ## 10. Tables de liaison
 
-Les relations plusieurs à plusieurs passent par des tables de liaison. Chacune a une clé primaire composée des deux clés étrangères, et les champs de traçabilité `autsaisie` et `datesaisie`.
+Les relations plusieurs à plusieurs passent par des tables de liaison. Chacune a sa propre clé primaire technique, `idlien`, deux clés étrangères dont le couple est unique (un même lien ne peut pas être enregistré deux fois), et les champs de traçabilité `autsaisie` et `datesaisie`.
 
 **Géométrie attendue** : aucune (tables attributaires)
 
@@ -802,9 +875,10 @@ Exemple de ligne de `lien_uopoly_urpoly` :
 
 | Champ | Type | Oblig. | Description | Exemples |
 |---|---|---|---|---|
+| `idlien` | integer | oui | Clé primaire technique | `3` |
 | `iduopoly` | integer | oui | Clé étrangère vers l'UO poly | `210` |
 | `idurpoly` | integer | oui | Clé étrangère vers l'UR | `7` |
-| `autsaisie` | text | oui | Auteur de la saisie du lien | `Quentin Verriez` |
+| `autsaisie` | text | oui | Auteur(s) de la saisie du lien | `Quentin Verriez` |
 | `datesaisie` | date | oui | Date de la saisie du lien | `2026-10-27` |
 
 ---
@@ -813,10 +887,10 @@ Exemple de ligne de `lien_uopoly_urpoly` :
 
 Ces règles ne peuvent pas être exprimées par le seul schéma. Elles relèvent des implémentations : contraintes, triggers ou vues de contrôle dans le GeoPackage préformaté, ou vérifications dans le plugin QGIS, selon leur nature :
 
-1. **Cohérence du projet** : une entité liée à une autre par une table de liaison appartient au même projet qu'elle. Par exemple, une UR et les UO poly dont elle découle ont le même `idprojet`.
+1. **Cohérence du projet** : une entité liée à une autre par une table de liaison appartient au même projet qu'elle, ou à l'un de ses projets parents. Par exemple, une UR et les UO poly dont elle découle ont le même `idprojet` ; une UR de synthèse, construite à partir d'UO de plusieurs projets, est rattachée au projet parent qui les regroupe.
 2. **Emprises de rasters** : l'emprise d'un raster illustre au moins une UO poly ou une UO point.
 3. **UR** : une UR est liée à au moins une UO poly.
 4. **UD** : une UD (poly ou ligne) est liée à au moins une UO poly ou une UR poly.
 5. **Arborescence des projets** : un projet ne peut pas être son propre ancêtre (pas de boucle dans `idprojet_parent`). Cette règle demande de parcourir toute l'arborescence ; SQLite n'acceptant pas, a priori, les requêtes récursives dans un trigger, elle devra sans doute être vérifiée par le plugin QGIS ou par l'API de SIAMOIS (à confirmer avec le développeur).
-6. **Vocabulaire** : chaque terme saisi dans un champ de vocabulaire (chaque valeur, pour un champ à plusieurs valeurs) est recherché dans la table `concept`, pour la même table, la même colonne et le même type d'entité (ou une ligne valable pour tous les types). Un terme absent n'est pas bloqué, mais signalé, pour compléter la table `concept`.
-7. **Unicité des concepts** : la table `concept` ne contient pas deux lignes avec le même `nom_table`, `type_entite`, `nom_colonne` et `label`.
+6. **Référentiels** : chaque valeur saisie dans un champ de vocabulaire ou de personne (chaque valeur, pour un champ à plusieurs valeurs) est recherchée dans le référentiel correspondant : dans `concept`, pour la même table, la même colonne et le même type d'entité (ou une ligne valable pour tous les types) ; dans `personne`, par son nom. Une valeur absente n'est pas bloquée, mais signalée, pour compléter le référentiel.
+7. **Unicité des référentiels** : la table `concept` ne contient pas deux lignes avec le même `nom_table`, `type_entite`, `nom_colonne` et `label` ; la table `personne` ne contient pas deux fois le même `nom`.
