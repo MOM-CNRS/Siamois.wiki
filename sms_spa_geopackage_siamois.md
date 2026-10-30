@@ -168,7 +168,7 @@ Le projet `blis` regroupe les deux campagnes ; il illustre le principe hiérarch
 
 ### Unités d'observation surfaciques
 
-Les US sont des actions : apport de matière (comblement) ou enlèvement de matière (creusement). Les Faits regroupent des US en une entité archéologique cohérente. Le modèle n'enregistre pas la relation entre un Fait et ses US, gérée par SIAMOIS (cf. modèle, § 1, « Périmètre du modèle ») : elle est seulement rappelée dans le commentaire.
+Le projet exemple se base sur un système d’enregistrement exploitant les unités stratigraphiques (US) et les faits archéologiques. Le modèle n'enregistre pas la relation entre un Fait et ses US, gérée par SIAMOIS (cf. modèle, § 1, « Périmètre du modèle ») : elle est seulement rappelée dans le commentaire.
 
 | Numéro | Type | Interprétation | Projet | Commentaire |
 |---|---|---|---|---|
@@ -259,21 +259,6 @@ Toutes les fiches indiquent : type `Dataset`, format `application/geopackage+sql
 | `lien_urpoly_udpoly` | 1 |
 | `lien_uopoly_udlgn` | 48 |
 | `lien_urpoly_udlgn` | 0 |
-
-### Conversion depuis le GeoPackage d'origine
-
-| Origine | Conversion |
-|---|---|
-| `operation` | `projet` ; ajout du projet parent `blis` |
-| `metadata` (1 fiche) | `metadonnees` : une fiche par projet (relation 1-1), avec les URI d'origine (ORCID, ARK PACTOLS, ROR) déplacées dans les référentiels |
-| `ut_ouverture`, `ut_axe`, `ut_point` | `ut_poly`, `ut_ligne`, `ut_point` ; « rampe acces » → « rampe », « coupe archeo » → « coupe archéologique », « pt coupe » → « point de coupe », « cible photogram » → « cible » ; quatre points de même numéro `24B_ort1_1` renumérotés `_1` à `_4` |
-| `ue_poly` (US positives et négatives) | `uo_poly`, type « US », interprétation « comblement » ou « creusement » ; 8 Faits ajoutés, formés des paires d'US de même emprise |
-| `ue_point` | `uo_point` ; « clou fer » → « objet en fer », « frag. fibule » → « fibule », « Frag. bronze » → « objet en bronze » (libellé d'origine conservé dans le commentaire) ; `26B_iso103_1`, situé dans l'US `24B_us103`, rattaché au projet `2024blis` |
-| `ue_poly_restit` | `ur_poly`, type « fait restitué » ; le champ `lienuepoly` devient des lignes de `lien_uopoly_urpoly` ; `restit2` liée à `24B_us107` |
-| `ue_poly_detail`, `ue_ligne_detail` | `ud_poly`, `ud_ligne`, type « pierre à pierre » |
-| `raster` | `raster`, type « orthophotographie » ; liens reconstitués d'après l'emprise, au sein d'un même projet |
-| Méthodes d'acquisition | « vecto. minute » → « vectorisation de minute », « vecto. photogrammétrie » → « vectorisation photogrammétrique », « Resitit. d'après plan » → « vectorisation (restitution) » |
-| Dates | Format `AAAA/MM/JJ` → `AAAA-MM-JJ` |
 
 ---
 
