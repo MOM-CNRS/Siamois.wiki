@@ -6,16 +6,6 @@ Le principe est simple : **chaque feuille et chaque colonne porte le nom de la t
 
 ---
 
-## Ce que l'import fait (et ne fait pas) dans un projet
-
-- Les feuilles **Institution**, **Personne**, **Code** et **Unité d'action** ne sont pas lues dans un import de projet, même si elles sont dans le fichier.
-- Les colonnes **Institution** et **Projet** des autres feuilles sont ignorées : SIAMOIS y met toujours le projet dans lequel vous importez.
-- Les **valeurs de liste** (types, natures, matières, périodes…) s'écrivent **avec leur libellé**, tel qu'on le voit dans SIAMOIS. Il n'y a plus de colonnes d'adresse (URI) à remplir. Le libellé est cherché dans le thésaurus configuré pour ce champ dans le projet. La casse n'a pas d'importance, mais les accents oui. Un libellé alternatif du thésaurus est accepté comme le libellé principal.
-- Si un libellé n'est pas trouvé, l'import l'indique avec deux liens : un vers la configuration du champ dans le projet, un vers le thésaurus.
-- Au plus 200 erreurs sont détaillées pour un même fichier.
-
----
-
 ## Les feuilles
 
 Les noms ci-dessous sont ceux que SIAMOIS reconnaît tout seul. Les majuscules et les accents n'ont pas d'importance dans les noms de colonnes.
